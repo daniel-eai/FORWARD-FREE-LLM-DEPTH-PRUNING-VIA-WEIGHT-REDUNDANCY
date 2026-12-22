@@ -10,22 +10,6 @@ full model on calibration data first (16–19 GB of GPU memory for LLaMA-3.1-8B)
 
 <img width="100%" alt="WRP overview" src="assets/overview.png" />
 
-The key quantity is an all-pairs **weight-space layer similarity** `S ∈ ℝ^{L×L}`:
-
-```
-S_ij = ½ ( S^proj_ij + S^scale_ij ),   S_ii = 1
-
-S^proj_ij  = ½ Σ_{a ∈ {o, down}}  ⟨G^a_i, G^a_j⟩_F / ( ‖G^a_i‖_F ‖G^a_j‖_F ),
-             G^a_ℓ = W̃^a_ℓ (W̃^a_ℓ)ᵀ,   W̃^a_ℓ = H_d W^a_ℓ
-
-S^scale_ij = cos( f̃_i, f̃_j ),   f_ℓ = ( ‖W^a_ℓ‖_F )_{a ∈ {q,k,v,o,gate,up,down}},   f̃_ℓ = f_ℓ − mean_m f_m
-```
-
-- `S^proj` compares the attention output and MLP down projections. These two write into the
-  hidden-state space that every block shares, so they can be compared across layers. The
-  comparison uses linear CKA of their centered output-space Grams.
-- `S^scale` compares the relative scales of a block's seven projections.
-
 ---
 
 ## Method
@@ -37,6 +21,8 @@ S^scale_ij = cos( f̃_i, f̃_j ),   f_ℓ = ( ‖W^a_ℓ‖_F )_{a ∈ {q,k,v,o,
    - `S0` is a depth-only null: each `S_ij` is replaced by the mean similarity at distance `|i−j|`.
    - `S0` gives reference gaps `n_2, n_3`, and `e_j = max(d_j − n_j, 0)`.
    - `ρ = e_2 / (e_2 + e_3)`, and `K = 2` if `ρ ≥ ½`, otherwise `K = 4` (Eqs. 4–5).
+   
+<br> 
 
    | Model | ρ | K |
    |---|---|---|
@@ -44,9 +30,9 @@ S^scale_ij = cos( f̃_i, f̃_j ),   f_ℓ = ( ‖W^a_ℓ‖_F )_{a ∈ {q,k,v,o,
    | Qwen3-14B | 0.084 | 4 |
    | Mistral-Nemo-12B | 1.000 | 2 |
 
-3. **Layer clustering.** Spectral clustering of `A` into `K` clusters (k-means, fixed seed),
+4. **Layer clustering.** Spectral clustering of `A` into `K` clusters (k-means, fixed seed),
    ordered by the depth of each cluster's shallowest block.
-4. **Two-stage allocation** (from [LoRP](https://github.com/daniel-eai/LoRP-Locality-Aware-Redundancy-Pruning)):
+5. **Two-stage allocation** (from [LoRP](https://github.com/daniel-eai/LoRP-Locality-Aware-Redundancy-Pruning)):
    - *Stage 1:* remove the most redundant eligible block of each cluster.
    - *Stage 2:* repeatedly remove the next block from the cluster whose remaining blocks are the
      most similar to each other.
